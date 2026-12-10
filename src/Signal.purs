@@ -1,6 +1,6 @@
 module Signal where
 
-import Prelude ((<>), class Eq, eq, (&&), (+),(*),class Show,show,(==),otherwise)
+import Prelude ((<>), class Eq, eq, (&&), (+),(*),class Show,show,(==),otherwise,($),(<))
 import Data.Number (pi,sin,cos) as Number
 import Data.Int (toNumber)
 -- import Number as Number
@@ -8,7 +8,7 @@ import Data.Either (Either(..))
 import Data.Semiring (class Semiring, zero, one)
 import Data.Ring (class Ring, (-))
 import Data.CommutativeRing (class CommutativeRing)
-import Data.EuclideanRing (class EuclideanRing, (/), mod, degree)
+import Data.EuclideanRing (class EuclideanRing, div, mod, (/))
 
 import String (namedFunction)
 import SignalInfo
@@ -30,20 +30,36 @@ type Sample = Signal Number
 instance Eq a => Eq (Signal a) where
   eq (Signal x) (Signal y) = eq x.audio y.audio && eq x.video y.video && eq x.signalInfo y.signalInfo
 
-showAudio :: forall a. Show a => Signal a -> String
-showAudio (Signal x) = 
+
+class ShowSafe a where 
+  showSafe :: a -> String
+
+instance ShowSafe Int where
+  showSafe x
+    | x < 0 = "(" <> show x <> ")"
+    | otherwise = show x
+
+instance ShowSafe Number where
+  showSafe x
+    | x < 0.0 = "(" <> show x <> ")"
+    | otherwise = show x
+
+showSafeAudio :: forall a. ShowSafe a => Signal a -> String
+showSafeAudio (Signal x) = 
   case x.audio of 
-    Left a -> show a
+    Left a -> showSafe a
     Right s -> s
 
-showVideo :: forall a. Show a => Signal a -> String
-showVideo (Signal x) = 
+showSafeVideo :: forall a. ShowSafe a => Signal a -> String
+showSafeVideo (Signal x) = 
   case x.video of 
-    Left a -> show a
+    Left a -> showSafe a
     Right s -> s
+
 
 audioOnly :: String -> Sample
 audioOnly x = Signal { audio: Right x, video: Left 0.0, signalInfo: emptySignalInfo }
+
 
 -- first string is name of audio-side (JavaScript) function
 -- second string is name of GLSL function
@@ -169,6 +185,38 @@ modEithersShader (Left x) (Right y)
   | otherwise = Right ("mod(" <> show x <> "," <> y <> ")")
 modEithersShader (Right x) (Left y) = Right ("mod(" <> x <> "," <> show y <> ")")
 modEithersShader (Right x) (Right y) = Right ("mod(" <> x <> "," <> y <> ")")
+
+
+-- safe division
+
+class DivSafe a where
+  divSafe :: a -> a -> a
+
+instance DivSafe Number where
+  divSafe _ 0.0 = 0.0
+  divSafe x y = div x y
+
+instance DivSafe Sample where
+  divSafe (Signal x) (Signal y) = Signal {
+    audio: divSafeAudio x.audio y.audio,
+    video: divSafeShader x.video y.video,
+    signalInfo: x.signalInfo <> y.signalInfo
+  }
+
+divSafeAudio :: Either Number String -> Either Number String -> Either Number String
+divSafeAudio (Left x) (Left y) = Left $ divSafe x y
+divSafeAudio (Right _) (Left 0.0) = Left 0.0
+divSafeAudio (Right x) (Left y) = Right ("(" <> x <> "/" <> show y <> ")")
+divSafeAudio (Right x) (Right y) = Right ("(" <> y <> "/=0.0?" <> x <> "/" <> y <> ":0.0)") 
+divSafeAudio (Left x) (Right y) = Right ("(" <> y <> "/=0.0?" <> show x <> "/" <> y <> ":0.0)") 
+
+
+divSafeShader :: Either Number String -> Either Number String -> Either Number String
+divSafeShader (Left x) (Left y) = Left $ divSafe x y
+divSafeShader (Right _) (Left 0.0) = Left 0.0
+divSafeShader (Right x) (Left y) = Right ("(" <> x <> "/" <> show y <> ")")
+divSafeShader (Right x) (Right y) = Right ("(" <> y <> "!=0.?" <> x <> "/" <> y <> ":0.)") 
+divSafeShader (Left x) (Right y) = Right ("(" <> y <> "!=0.?" <> show x <> "/" <> y <> ":0.)") 
 
 
 -- constants and semi-constants

@@ -10,9 +10,8 @@ import Data.Unfoldable1 (range)
 import Data.Foldable (fold)
 import Effect.Class.Console (log)
 
-import Signal (Signal, audio)
+import Signal (Signal)
 import WebAudio (WebAudioContext,WebAudioNode)
--- import W
 import Output (Output,audioOutputChannels,audioOutputOffset)
 
 type AudioWorklet = {

@@ -1,9 +1,9 @@
 module AudioFunctions where
 
-import Prelude (bind,discard)
+import Prelude (bind,discard,($),(*),(<>),(/),pure)
 import Data.Semiring (one)
 
-import Signal (Sample,audioOnly,twoPi,audioSampleRate,toSample)
+import Signal (Sample,audioOnly,twoPi,audioSampleRate,toSample,divSafe,showSafeAudio)
 import T (T,writeAudio,allocateAudioFloat,assign)
 
 {-
@@ -40,34 +40,35 @@ biquad b0 b1 b2 a0 a1 a2 i = do
   y2 <- allocateAudioFloat
   writeAudio $ x2 <> "=" <> x1 <> ";\n" 
   writeAudio $ x1 <> "=" <> x0 <> ";\n"
-  writeAudio $ x0 <> "=" <> showAudio i <> ";\n"
+  writeAudio $ x0 <> "=" <> showSafeAudio i <> ";\n"
   writeAudio $ y2 <> "=" <> y1 <> ";\n"
   writeAudio $ y1 <> "=" <> y0 <> ";\n"
-  let b0x0 = "(" <> x0 <> "*" <> showAudio b0 <> "/" <> showAudio a0 <> ")"
-  let b1x1 = "(" <> x1 <> "*" <> showAudio b1 <> "/" <> showAudio a0 <> ")"
-  let b2x2 = "(" <> x2 <> "*" <> showAudio b2 <> "/" <> showAudio a0 <> ")"
-  let a1y1 = "(" <> y1 <> "*" <> showAudio a1 <> "/" <> showAudio a0 <> ")"
-  let a2y2 = "(" <> y2 <> "*" <> showAudio a2 <> "/" <> showAudio a0 <> ")"
+  let b0x0 = "(" <> x0 <> "*" <> showSafeAudio b0 <> "/" <> showSafeAudio a0 <> ")"
+  let b1x1 = "(" <> x1 <> "*" <> showSafeAudio b1 <> "/" <> showSafeAudio a0 <> ")"
+  let b2x2 = "(" <> x2 <> "*" <> showSafeAudio b2 <> "/" <> showSafeAudio a0 <> ")"
+  let a1y1 = "(" <> y1 <> "*" <> showSafeAudio a1 <> "/" <> showSafeAudio a0 <> ")"
+  let a2y2 = "(" <> y2 <> "*" <> showSafeudio a2 <> "/" <> showSafe Audio a0 <> ")"
   write $ y0 <> "=" <> b0x0 <> "+" <> b1x1 <> "+" <> b2x2 <> "-" <> a1y1 <> "-" <> a2y2 <> ";\n"
   pure $ audioOnly y0
 
--- WORKING HERE
-lpf :: Sample -> Sample -> Sample -> W Sample
+lpf :: Sample -> Sample -> Sample -> T Sample
 lpf f0 q i = do
   let twoPiF0 = twoPi * f0
   let w0 = twoPiF0 / audioSampleRate
   cosW0 <- assign $ Signal.cos w0
   oneMinusCosW0 <- assign $ one - cosW0
   sinW0 <- assign $ Signal.sin w0
-  alpha <- divisionSafe sinW0 (toSignalNumber 2.0 * q)
+  alpha <- assign $ divSafe sinW0 (toSignalNumber 2.0 * q)
   b0 <- assign $ oneMinusCosW0 / toSignalNumber 2.0
   let b1 = oneMinusCosW0
   let b2 = b0
-  a0 <- add (Number.showNumber 1.0) alpha 
-  a1 <- product (Number.showNumber (-2.0)) cosW0 
-  a2 <- difference (Number.showNumber 1.0) alpha 
+  let a0 = one + alpha 
+  let a1 = toSignalNumber (-2.0) * cosW0
+  let a2 = toSignalNumber 1.0 - alpha
   biquad b0 b1 b2 a0 a1 a2 i
 
+
+-- CONTINUE HERE
 hpf :: Sample -> Sample -> Sample -> W Sample
 hpf f0 q i = do
   twoPiF0 <- product twoPi f0
