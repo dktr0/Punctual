@@ -15,6 +15,8 @@ import Data.Semigroup.Foldable (class Foldable1,foldl1)
 import Channels
 import Number (cbrt, divisionSafe, log2, showNumber, clamp) as Number
 
+{-
+
 class Channels a <= Expr a where
   constant :: Number -> a
   expr :: String -> a
@@ -527,70 +529,6 @@ binOp :: String -> String -> String -> String
 binOp op x y = "(" <> x <> op <> y <> ")"
 
 
--- unary functions
-
-sin :: forall a. Expr a => a -> a
-sin = unaryFunction Number.sin (function1 "sin")
-
-squared :: forall a. Expr a => a -> a
-squared = unaryFunction (\x -> x * x) (\x -> binOp "*" x x)
-
-cos :: forall a. Expr a => a -> a
-cos = unaryFunction Number.cos (function1 "cos")
-
-abs :: forall a. Expr a => a -> a
-abs = unaryFunction Number.abs (function1 "abs")
-
-acos :: forall a. Expr a => a -> a
-acos = unaryFunction Number.acos (function1 "acos")
-
-ampdb :: forall a. Expr a => a -> a
-ampdb = (flip divisionExprFloat) (FloatConstant 10.0) <<< productFloatExpr (FloatConstant 20.0) <<< log
-
-log :: forall a. Expr a => a -> a
-log = unaryFunction Number.log (function1 "log")
-
-log2 :: forall a. Expr a => a -> a
-log2 = unaryFunction Number.log2 (function1 "log2")
-
-log10 :: forall a. Expr a => a -> a
-log10 x = division (log x) (log $ constant 10.0)
-
-asin :: forall a. Expr a => a -> a
-asin = unaryFunction Number.asin (function1 "asin")
-
-atan :: forall a. Expr a => a -> a
-atan = unaryFunction Number.atan (function1 "atan")
-
-ceil :: forall a. Expr a => a -> a
-ceil = unaryFunction Number.ceil (function1 "ceil")
-
-cpsmidi :: forall a. Expr a => a -> a
-cpsmidi = addFloatExpr (constant 69.0) <<< productFloatExpr (constant 12.0) <<< log2 <<< flip divisionExprFloat (constant 440.0)
-
-dbamp :: forall a. Expr a => a -> a
-dbamp = pow (constant 10.0) <<< flip divisionExprFloat (constant 20.0)
-
-exp :: forall a. Expr a => a -> a
-exp = unaryFunction Number.exp (function1 "exp")
-
-floor :: forall a. Expr a => a -> a
-floor = unaryFunction Number.floor (function1 "floor")
-
-midicps :: forall a. Expr a => a -> a
-midicps m = product (pow (division (difference m (constant 69.0)) (constant 12.0)) (constant 2.0)) (constant 440.0)
-
-sign :: forall a. Expr a => a -> a
-sign = unaryFunction Number.sign (function1 "sign")
-
-sqrt :: forall a. Expr a => a -> a
-sqrt = unaryFunction Number.sqrt (function1 "sqrt")
-
-tan :: forall a. Expr a => a -> a
-tan = unaryFunction Number.tan (function1 "tan")
-
-fract :: forall a. Expr a => a -> a
-fract = unaryFunction (\x -> Number.abs $ Number.remainder x 1.0) (function1 "fract")
 
 
 -- Arithmetic operations
@@ -924,3 +862,5 @@ rgbaFade f v4 = vec3FloatToVec4 (swizzleXYZ v4) (product (swizzleW v4) f)
 
 atan2 :: forall a. Expr a => a -> a -> a
 atan2 = binaryFunction Number.atan2 (function2 "atan")
+
+-}

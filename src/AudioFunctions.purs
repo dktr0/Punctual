@@ -3,7 +3,8 @@ module AudioFunctions where
 import Prelude (bind,discard,($),(*),(<>),(/),pure)
 import Data.Semiring (one)
 
-import Signal (Sample,audioOnly,twoPi,audioSampleRate,toSample,divSafe,showSafeAudio)
+import Signal (Sample,audioOnly,toSample,divSafe,showSafeAudio)
+import Sample (twoPi,audioSampleRate)
 import T (T,writeAudio,allocateAudioFloat,assign)
 
 {-
@@ -216,35 +217,8 @@ signalToFrame (LFSqr f) = do
   xs <- signalToFrame f >>= traverse phasor
   traverse (\x -> assign $ showSample x <> ">=0.5?1:-1") xs
 
-signalToFrame (Abs x) = signalToFrame x >>= traverse abs
-signalToFrame (Acos x) = unaryFunction Number.acos "Math.acos" x
-signalToFrame (Acosh x) = unaryFunction Number.acosh "Math.acosh" x
-signalToFrame (Asin x) = unaryFunction Number.asin "Math.asin" x
-signalToFrame (Asinh x) = unaryFunction Number.asinh "Math.asinh" x
-signalToFrame (Atan x) = unaryFunction Number.atan "Math.atan" x
-signalToFrame (Atanh x) = unaryFunction Number.atanh "Math.atanh" x
-signalToFrame (Cbrt x) = unaryFunction Number.cbrt "Math.cbrt" x
-signalToFrame (Ceil x) = unaryFunction Number.ceil "Math.ceil" x
-signalToFrame (Cos x) = unaryFunction Number.cos "Math.cos" x
-signalToFrame (Cosh x) = unaryFunction Number.cosh "Math.cosh" x
-signalToFrame (Exp x) = unaryFunction Number.exp "Math.exp" x
-signalToFrame (Floor x) = unaryFunction Number.floor "Math.floor" x
-signalToFrame (Log x) = unaryFunction Number.log "Math.log" x
-signalToFrame (Log2 x) = unaryFunction Number.log2 "Math.log2" x
-signalToFrame (Log10 x) = unaryFunction Number.log10 "Math.log10" x
-signalToFrame (Round x) = unaryFunction Number.round "Math.round" x
-signalToFrame (Sign x) = unaryFunction Number.sign "Math.sign" x
-signalToFrame (Sin x) = unaryFunction Number.sin "Math.sin" x
-signalToFrame (Sinh x) = unaryFunction Number.sinh "Math.sinh" x
-signalToFrame (Sqrt x) = unaryFunction Number.sqrt "Math.sqrt" x
-signalToFrame (Tan x) = unaryFunction Number.tan "Math.tan" x
-signalToFrame (Tanh x) = unaryFunction Number.tanh "Math.tanh" x
-signalToFrame (Trunc x) = unaryFunction Number.trunc "Math.trunc" x
-signalToFrame (MidiCps x) = signalToFrame x >>= traverse midicps
-signalToFrame (CpsMidi x) = signalToFrame x >>= traverse cpsmidi
-signalToFrame (DbAmp x) = signalToFrame x >>= traverse dbamp
-signalToFrame (AmpDb x) = signalToFrame x >>= traverse ampdb
-signalToFrame (Fract x) = signalToFrame x >>= traverse fract
+
+
 
 signalToFrame (Early x z) = do
   xs <- flatten <$> signalToFrame x
@@ -353,65 +327,6 @@ signalToFrame _ = pure $ pure $ Left 0.0
 
 -}
 
-withAlteredTime :: NonEmptyList { time :: Sample, beat :: Sample, etime :: Sample, ebeat :: Sample }  -> W Frame -> W Frame
-withAlteredTime xs a = do
-  cached <- get
-  rs <- for xs $ \x -> do
-    modify_ $ \s -> s { time = x.time, beat = x.beat, etime = x.etime, ebeat = x.ebeat }
-    a
-  modify_ $ \s -> s { time = cached.time, beat = cached.beat, etime = cached.etime, ebeat = cached.ebeat }
-  pure $ concat rs
-
-unaryFunction :: String -> Sample -> Sample
-unaryFunction name x = name <> "(" <> x <> ")"
-
-bipolar :: Sample -> W Sample
-bipolar x = assign $ x <> "*2-1"
-
-unipolar :: Sample -> W Sample
-unipolar x = assign $ x <> "*0.5+0.5"
-
-midicps :: Sample -> W Sample
-midicps x = assign $ "440 * (2 ** ((" <> x <> "-69)/12))"
-
-cpsmidi :: Sample -> W Sample
-cpsmidi x = assign $ "69 + (12 * (Math.log2(" <> x <> "/440)))"
-
-dbamp :: Sample -> W Sample
-dbamp x = assign $ "10 ** (" <> x <> "/20)"
-
-ampdb :: Sample -> W Sample
-ampdb x = assign $ "20 * Math.log10(" <> x <> ")"
-
-fract :: Sample -> W Sample
-fract x = assign $ "Math.abs(" <> x <> "%1)"
-
-abs :: Sample -> W Sample
-abs x = assign $ unaryFunction "Math.abs" x
-
-operator :: String -> Sample -> Sample -> W Sample
-operator op x y = assign $ x <> op <> y
-
-function :: String -> Sample -> Sample -> W Sample
-function f x y = assign $ f <> "(" <> x <> "," <> y <> ")"
-
-add :: Sample -> Sample -> W Sample
-add = operator "+"
-
-difference :: Sample -> Sample -> W Sample
-difference = operator "-"
-
-product :: Sample -> Sample -> W Sample
-product = operator "*"
-
-divisionSafe :: Sample -> Sample -> W Sample
-divisionSafe x y = assign $ y <> "!=0? " <> x <> "/" <> y <> " : 0"
-
-divisionUnsafe :: Sample -> Sample -> W Sample
-divisionUnsafe x y = assign $ x <> "/" <> y
-
-mod :: Sample -> Sample -> W Sample
-mod = operator "%"
 
 pow :: Sample -> Sample -> W Sample
 pow = operator "**"

@@ -1,13 +1,13 @@
 module T where
 
-import Prelude (bind,discard,pure,($),Unit,(<>),(+),show)
+import Prelude (bind,discard,pure,($),Unit,(<>),(+),show,(>>=))
 import Control.Monad.State (State, put, get, gets, runState, modify_)
 import Data.Map (Map)
 import Data.Tuple (Tuple)
 import Data.Either (Either(..))
 import Data.List.NonEmpty (NonEmptyList, cons, singleton)
 
-import Signal (Signal(..),Sample,showVideo)
+import Signal (Signal(..),Sample,showSafeVideo)
 import SignalInfo (emptySignalInfo)
 
 type TextureMap = { imgs :: Map String Int, vids :: Map String Int, gdms :: Map String Int }
@@ -124,21 +124,31 @@ allocateAudioInt = do
 
 -- assignment to worklet/shader variables
 
-assign :: Sample -> T Sample
-assign (Signal x) = do
+assign :: Signal Number -> T (Signal Number)
+assign x = assignAudio x >>= assignShader
+
+-- assignment only happens on audio-side
+assignAudio :: Sample -> T Sample
+assignAudio (Signal x) = do 
   a <- case x.audio of
          Left c -> pure (Left c)
          Right s -> do
            f <- allocateAudioFloat
            writeAudio $ f <> "=" <> s <> ";\n"
            pure (Right f)
+  pure $ Signal { audio: a, video: x.video, signalInfo: x.signalInfo }
+
+-- assignment only happens on shader-side
+assignShader :: Sample -> T Sample
+assignShader (Signal x) = do 
   v <- case x.video of
          Left c -> pure (Left c)
          Right s -> do
            f <- allocateShaderVariable
            writeShader $ "float " <> f <> "=" <> s <> ";\n"
            pure (Right f)
-  pure $ Signal { audio: a, video: v, signalInfo: x.signalInfo }
+  pure $ Signal { audio: x.audio, video: v, signalInfo: x.signalInfo }
+
 
 assignAudioInt :: String -> T String
 assignAudioInt s = do
@@ -210,13 +220,13 @@ texture texName xy = do
 textureFFT :: T Sample
 textureFFT = do
   x <- fx
-  t <- texture "o" $ "vec2(" <> showVideo x <> ",0.)"
+  t <- texture "o" $ "vec2(" <> showSafeVideo x <> ",0.)"
   assign $ Signal { audio: Left 0.0, video: Right $ t <> ".x", signalInfo: emptySignalInfo { fft = pure true } }
 
 textureIFFT :: T Sample
 textureIFFT = do
   x <- fx
-  t <- texture "i" $ "vec2(" <> showVideo x <> ",0.)"
+  t <- texture "i" $ "vec2(" <> showSafeVideo x <> ",0.)"
   assign $ Signal { audio: Left 0.0, video: Right $ t <> ".x",  signalInfo: emptySignalInfo { ifft = pure true } }
 
 -- note: replacement for texture2Da from 0.5.2 (former module G)
@@ -225,7 +235,7 @@ textureVec4 :: String -> T (NonEmptyList Sample)
 textureVec4 texName = do
   x <- fx
   y <- fy
-  t <- texture texName $ "vec2(" <> showVideo x <> "," <> showVideo y <> ")"
+  t <- texture texName $ "vec2(" <> showSafeVideo x <> "," <> showSafeVideo y <> ")"
   v4 <- assignShaderVec4 t
   let c1 = Signal { audio: Left 0.0, video: Right $ v4 <> ".x", signalInfo: emptySignalInfo }
   let c2 = Signal { audio: Left 0.0, video: Right $ v4 <> ".y", signalInfo: emptySignalInfo }
@@ -239,7 +249,7 @@ textureVec3 :: String -> T (NonEmptyList Sample)
 textureVec3 texName = do
   x <- fx
   y <- fy
-  t <- texture texName $ "vec2(" <> showVideo x <> "," <> showVideo y <> ")"
+  t <- texture texName $ "vec2(" <> showSafeVideo x <> "," <> showSafeVideo y <> ")"
   v4 <- assignShaderVec3 $ t <> ".xyz"
   let c1 = Signal { audio: Left 0.0, video: Right $ v4 <> ".x", signalInfo: emptySignalInfo }
   let c2 = Signal { audio: Left 0.0, video: Right $ v4 <> ".y", signalInfo: emptySignalInfo }

@@ -652,40 +652,7 @@ saw f = phasor f >>= bipolar >>> assign
 sqr :: forall a. Expr a => a -> G a
 sqr f = phasor f >>= greaterThanEqual (constant 0.5) >>> bipolar >>> assign
 
-acosh :: forall a. Expr a => a -> G a
-acosh x = do
-  s <- get
-  case s.webGl2 of
-    true -> assign $ unaryFunction Number.acosh (function1 "acosh") x
-    false -> assign $ log $ add x $ sqrt $ difference (product x x) (constant (1.0))
 
-asinh :: forall a. Expr a => a -> G a
-asinh x = do
-  s <- get
-  case s.webGl2 of
-    true -> assign $ unaryFunction Number.asinh (function1 "asinh") x
-    false -> assign $ log $ add x $ sqrt $ add (product x x) (constant (1.0))
-
-atanh :: forall a. Expr a => a -> G a
-atanh x = do
-  s <- get
-  case s.webGl2 of
-    true -> assign $ unaryFunction Number.atanh (function1 "atanh") x
-    false -> assign $ flip division (constant 2.0) $ log $ division (add (constant 1.0) x) (difference (constant 1.0) x)
-
-cosh :: forall a. Expr a => a -> G a
-cosh x = do
-  s <- get
-  case s.webGl2 of
-    true -> assign $ unaryFunction Number.cosh (function1 "cosh") x
-    false -> assign $ flip division (constant 2.0) $ add (exp x) (exp (product x (constant (-1.0))))
-
-sinh :: forall a. Expr a => a -> G a
-sinh x = do
-  s <- get
-  case s.webGl2 of
-    true -> assign $ unaryFunction Number.sinh (function1 "sinh") x
-    false -> assign $ flip division (constant 2.0) $ difference (exp x) (exp (product x (constant (-1.0))))
 
 tanh :: forall a. Expr a => a -> G a
 tanh x = do

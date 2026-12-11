@@ -27,6 +27,10 @@ data Signal a = Signal {
 
 type Sample = Signal Number
 
+toSample :: forall a. ToSignalNumber a => a -> Sample
+toSample = toSignalNumber
+
+
 instance Eq a => Eq (Signal a) where
   eq (Signal x) (Signal y) = eq x.audio y.audio && eq x.video y.video && eq x.signalInfo y.signalInfo
 
@@ -57,7 +61,7 @@ showSafeVideo (Signal x) =
     Right s -> s
 
 
-audioOnly :: String -> Sample
+audioOnly :: String -> Signal Number
 audioOnly x = Signal { audio: Right x, video: Left 0.0, signalInfo: emptySignalInfo }
 
 
@@ -92,8 +96,6 @@ instance ToSignalNumber Int where
 instance ToSignalNumber Number where
   toSignalNumber x = Signal { audio: Left x, video: Left x, signalInfo: emptySignalInfo }
 
-toSample :: forall a. ToSignalNumber a => a -> Sample
-toSample = toSignalNumber
 
 
 -- instances of ring classes (for Signal Int and Signal Number)
@@ -196,7 +198,7 @@ instance DivSafe Number where
   divSafe _ 0.0 = 0.0
   divSafe x y = div x y
 
-instance DivSafe Sample where
+instance DivSafe (Signal Number) where
   divSafe (Signal x) (Signal y) = Signal {
     audio: divSafeAudio x.audio y.audio,
     video: divSafeShader x.video y.video,
@@ -218,26 +220,6 @@ divSafeShader (Right x) (Left y) = Right ("(" <> x <> "/" <> show y <> ")")
 divSafeShader (Right x) (Right y) = Right ("(" <> y <> "!=0.?" <> x <> "/" <> y <> ":0.)") 
 divSafeShader (Left x) (Right y) = Right ("(" <> y <> "!=0.?" <> show x <> "/" <> y <> ":0.)") 
 
-
--- constants and semi-constants
-
-pi :: Sample
-pi = toSignalNumber Number.pi
-
-twoPi :: Sample
-twoPi = (toSignalNumber Number.pi) * (toSignalNumber 2.0)
-
-audioSampleRate :: Sample
-audioSampleRate = Signal { audio: Right "sampleRate", video: Left 0.0, signalInfo: emptySignalInfo }
-
-
--- unary functions (e.g. trigonometry)
-
-sin :: Signal Number -> Signal Number
-sin = unaryFunction Number.sin (namedFunction "Math.sin") (namedFunction "sin")
-
-cos :: Signal Number -> Signal Number
-cos = unaryFunction Number.cos (namedFunction "Math.cos") (namedFunction "cos")
 
 
 -- old stuff below here:
