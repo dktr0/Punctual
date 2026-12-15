@@ -1,10 +1,10 @@
 module AudioFunctions where
 
-import Prelude (bind,discard,($),(*),(<>),(/),pure)
-import Data.Semiring (one)
+import Prelude (bind,discard,($),(*),(<>),(/),pure,(-),(+),negate)
+import Data.Semiring (zero,one)
 
 import Signal (Sample,audioOnly,toSample,divSafe,showSafeAudio)
-import Sample (twoPi,audioSampleRate)
+import Sample (twoPi,audioSampleRate,cos,sin)
 import T (T,writeAudio,allocateAudioFloat,assign)
 
 {-
@@ -48,61 +48,60 @@ biquad b0 b1 b2 a0 a1 a2 i = do
   let b1x1 = "(" <> x1 <> "*" <> showSafeAudio b1 <> "/" <> showSafeAudio a0 <> ")"
   let b2x2 = "(" <> x2 <> "*" <> showSafeAudio b2 <> "/" <> showSafeAudio a0 <> ")"
   let a1y1 = "(" <> y1 <> "*" <> showSafeAudio a1 <> "/" <> showSafeAudio a0 <> ")"
-  let a2y2 = "(" <> y2 <> "*" <> showSafeudio a2 <> "/" <> showSafe Audio a0 <> ")"
-  write $ y0 <> "=" <> b0x0 <> "+" <> b1x1 <> "+" <> b2x2 <> "-" <> a1y1 <> "-" <> a2y2 <> ";\n"
+  let a2y2 = "(" <> y2 <> "*" <> showSafeAudio a2 <> "/" <> showSafeAudio a0 <> ")"
+  writeAudio $ y0 <> "=" <> b0x0 <> "+" <> b1x1 <> "+" <> b2x2 <> "-" <> a1y1 <> "-" <> a2y2 <> ";\n"
   pure $ audioOnly y0
 
 lpf :: Sample -> Sample -> Sample -> T Sample
 lpf f0 q i = do
   let twoPiF0 = twoPi * f0
   let w0 = twoPiF0 / audioSampleRate
-  cosW0 <- assign $ Signal.cos w0
+  cosW0 <- assign $ cos w0
   oneMinusCosW0 <- assign $ one - cosW0
-  sinW0 <- assign $ Signal.sin w0
-  alpha <- assign $ divSafe sinW0 (toSignalNumber 2.0 * q)
-  b0 <- assign $ oneMinusCosW0 / toSignalNumber 2.0
+  sinW0 <- assign $ sin w0
+  alpha <- assign $ divSafe sinW0 (toSample 2.0 * q)
+  b0 <- assign $ oneMinusCosW0 / toSample 2.0
   let b1 = oneMinusCosW0
   let b2 = b0
   let a0 = one + alpha 
-  let a1 = toSignalNumber (-2.0) * cosW0
-  let a2 = toSignalNumber 1.0 - alpha
+  let a1 = toSample (-2.0) * cosW0
+  let a2 = toSample 1.0 - alpha
+  biquad b0 b1 b2 a0 a1 a2 i
+
+hpf :: Sample -> Sample -> Sample -> T Sample
+hpf f0 q i = do
+  let twoPiF0 = twoPi * f0
+  let w0 = twoPiF0 / audioSampleRate
+  cosW0 <- assign $ cos w0
+  onePlusCosW0 <- assign $ one + cosW0
+  sinW0 <- assign $ sin w0
+  alpha <- assign $ divSafe sinW0 (toSample 2.0 * q)
+  b0 <- assign $ onePlusCosW0 / toSample 2.0
+  let b1 = toSample (-1.0) onePlusCosW0
+  let b2 = b0
+  let a0 = toSample 1.0 + alpha 
+  let a1 = toSample (-2.0) * cosW0 
+  let a2 = toSample 1.0 - alpha
+  biquad b0 b1 b2 a0 a1 a2 i
+
+-- following "constant 0 db peak gain" recipe from audio eq cookbook
+bpf :: Sample -> Sample -> Sample -> T Sample
+bpf f0 q i = do
+  let twoPiF0 = twoPi * f0
+  let w0 = twoPiF0 / audioSampleRate
+  cosW0 <- assign $ cos w0
+  sinW0 <- assign $ sin w0
+  alpha <- assign $ divSafe sinW0 (toSample 2.0 * q)
+  let b0 = alpha
+  let b1 = zero
+  let b2 = toSample (-1.0) * alpha
+  let a0 = toSample 1.0 + alpha
+  let a1 = toSample (-2.0) * cosW0
+  let a2 = toSample 1.0 - alpha
   biquad b0 b1 b2 a0 a1 a2 i
 
 
 -- CONTINUE HERE
-hpf :: Sample -> Sample -> Sample -> W Sample
-hpf f0 q i = do
-  twoPiF0 <- product twoPi f0
-  w0 <- divisionUnsafe twoPiF0 sampleRate
-  cosW0 <- assign $ unaryFunction "Math.cos" w0
-  onePlusCosW0 <- add (Number.showNumber 1.0) cosW0
-  sinW0 <- assign $ unaryFunction "Math.sin" w0
-  alpha <- product (Number.showNumber 2.0) q >>= divisionSafe sinW0
-  b0 <- divisionUnsafe onePlusCosW0 (Number.showNumber 2.0)
-  b1 <- product (Number.showNumber (-1.0)) onePlusCosW0
-  let b2 = b0
-  a0 <- add (Number.showNumber 1.0) alpha 
-  a1 <- product (Number.showNumber (-2.0)) cosW0 
-  a2 <- difference (Number.showNumber 1.0) alpha 
-  biquad b0 b1 b2 a0 a1 a2 i
-
--- following "constant 0 db peak gain" recipe from audio eq cookbook
-bpf :: Sample -> Sample -> Sample -> W Sample
-bpf f0 q i = do
-  twoPiF0 <- product twoPi f0
-  w0 <- divisionUnsafe twoPiF0 sampleRate
-  cosW0 <- assign $ unaryFunction "Math.cos" w0
-  -- onePlusCosW0 <- difference "1.0" cosW0
-  sinW0 <- assign $ unaryFunction "Math.sin" w0
-  alpha <- product "2.0" q >>= divisionSafe sinW0
-  let b0 = alpha
-  let b1 = zero
-  b2 <- product (Number.showNumber (-1.0)) alpha
-  a0 <- add (Number.showNumber 1.0) alpha 
-  a1 <- product (Number.showNumber (-2.0)) cosW0 
-  a2 <- difference (Number.showNumber 1.0) alpha 
-  biquad b0 b1 b2 a0 a1 a2 i
-
 delay :: Number -> Sample -> Sample -> W Sample
 delay maxT t x = do
   let maxSamples = round $ maxT * 48000.0 -- TODO remove PLACEHOLDER (hard-coded sample rate at "initialization" time)
