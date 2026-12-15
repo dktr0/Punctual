@@ -3,13 +3,12 @@ module Sample where
 import Prelude ((*),(-),(+),bind,(<>),($),(/),pure)
 import Data.Number as Number
 import Data.Either (Either(..))
-import Control.Monad.State (get)
 
 import Number as Number
-import String (namedFunction)
+import String (namedFunction,namedBinaryFunction)
 import SignalInfo (emptySignalInfo)
-import Signal (Signal(..),unaryFunction,Sample,audioOnly,toSample,divSafe,showSafeAudio)
-import T (T,assignShader)
+import Signal (Signal(..),unaryFunction,binaryFunction,Sample,audioOnly,toSample,divSafe,showSafeAudio)
+import T (T,assignShader,webGl2)
 
 
 -- constants and semi-constants
@@ -51,13 +50,13 @@ unipolar :: Sample -> Sample
 unipolar x = (x * toSample 0.5) + toSample 0.5
 
 midicps :: Sample -> Sample
-midicps x = toSample 440.0 * (toSample 2.0 ** ((x - toSample 69.0) / toSample 12.0))
+midicps x = toSample 440.0 * (pow (toSample 2.0) ((x - toSample 69.0) / toSample 12.0))
 
 cpsmidi :: Sample -> Sample
 cpsmidi x = toSample 69.0 + (toSample 12.0 * (log2 (x / toSample 440.0)))
 
 dbamp :: Sample -> Sample
-dbamp x = toSample 10.0 ** (x / toSample 20.0)
+dbamp x = pow (toSample 10.0) (x / toSample 20.0)
 
 ampdb :: Sample -> Sample
 ampdb x = toSample 20.0 * log10 x
@@ -103,8 +102,8 @@ cbrt y = do
 
 unaryFunctionWebGl1v2 :: (Number -> Number) -> String -> String -> (String -> String) -> Sample -> T Sample
 unaryFunctionWebGl1v2 numberF audioF webGl2F webGl1F x = do
-  s <- get
-  case s.webGl2 of
+  gl2 <- webGl2
+  case gl2 of
     true -> pure $ unaryFunction numberF (namedFunction audioF) (namedFunction webGl2F) x
     false -> do
       x' <- assignShader x
@@ -123,14 +122,19 @@ cosh :: Sample -> T Sample
 cosh = unaryFunctionWebGl1v2 Number.cosh "Math.cosh" "cosh" (\x -> "((exp(" <> x <> ")+exp(" <> x <> "*(-1.)))/2.)")
 
 sinh :: Sample -> T Sample
-sinh x = unaryFunctionWebGl1v2 Number.sinh "Math.sinh" "sinh" (\x -> "((exp(" <> x <> ")-exp(" <> x <> "*(-1.)))/2.)")
+sinh = unaryFunctionWebGl1v2 Number.sinh "Math.sinh" "sinh" (\x -> "((exp(" <> x <> ")-exp(" <> x <> "*(-1.)))/2.)")
 
 tanh :: Sample -> T Sample
-tanh x = unaryFunctionWebGl1v2 Number.tanh "Math.tanh" "tanh" (\x -> "(((exp(" <> x <> ")-exp(" <> x <> "*(-1.)))/2.)/((exp(" <> x <> ")+exp(" <> x <> "*(-1.)))/2.))")
+tanh = unaryFunctionWebGl1v2 Number.tanh "Math.tanh" "tanh" (\x -> "(((exp(" <> x <> ")-exp(" <> x <> "*(-1.)))/2.)/((exp(" <> x <> ")+exp(" <> x <> "*(-1.)))/2.))")
 
-trunc :: Sample -> Sample 
+trunc :: Sample -> T Sample 
 trunc = unaryFunctionWebGl1v2 Number.trunc "Math.trunc" "trunc" (\x -> "(sign(" <> x <> ")*floor(abs(" <> x <> ")))")
 
 round :: Sample -> T Sample
 round = unaryFunctionWebGl1v2 Number.round "Math.round" "round" (\x -> "floor(" <> x <> "+0.5)")
 
+
+-- binary functions :: Sample -> Sample -> Sample
+
+pow :: Sample -> Sample -> Sample
+pow = binaryFunction Number.pow (namedBinaryFunction "Math.pow") (namedBinaryFunction "pow")

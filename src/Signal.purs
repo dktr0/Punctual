@@ -78,6 +78,19 @@ unaryFunction f1 f2 f3 (Signal x) = Signal {
   signalInfo: x.signalInfo
   }
 
+binaryFunction :: forall a. ShowSafe a => (a -> a -> a) -> (String -> String -> String) -> (String -> String -> String) -> Signal a -> Signal a -> Signal a
+binaryFunction f1 f2 f3 (Signal x) (Signal y) = Signal {
+  audio: _binaryFunctionEithers f1 f2 x.audio y.audio,
+  video: _binaryFunctionEithers f1 f3 x.video y.video,
+  signalInfo: x.signalInfo <> y.signalInfo  
+  }
+
+_binaryFunctionEithers :: forall a. ShowSafe a => (a -> a -> a) -> (String -> String -> String) -> Either a String -> Either a String -> Either a String
+_binaryFunctionEithers f _ (Left x) (Left y) = Left (f x y)
+_binaryFunctionEithers _ f (Right x) (Right y) = Right (f x y)
+_binaryFunctionEithers _ f (Left x) (Right y) = Right (f (showSafe x) y)  
+_binaryFunctionEithers _ f (Right x) (Left y) = Right (f x (showSafe y))
+
 
 -- creating from simpler types
 
@@ -219,6 +232,8 @@ divSafeShader (Right _) (Left 0.0) = Left 0.0
 divSafeShader (Right x) (Left y) = Right ("(" <> x <> "/" <> show y <> ")")
 divSafeShader (Right x) (Right y) = Right ("(" <> y <> "!=0.?" <> x <> "/" <> y <> ":0.)") 
 divSafeShader (Left x) (Right y) = Right ("(" <> y <> "!=0.?" <> show x <> "/" <> y <> ":0.)") 
+
+
 
 
 
