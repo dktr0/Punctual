@@ -1,11 +1,12 @@
 module AudioFunctions where
 
-import Prelude (bind,discard,($),(*),(<>),(/),pure,(-),(+),negate)
+import Prelude (bind,discard,($),(*),(<>),(/),pure,(-),(+),negate,show)
 import Data.Semiring (zero,one)
+import Data.Number as Number
 
 import Signal (Sample,audioOnly,toSample,divSafe,showSafeAudio)
 import Sample (twoPi,audioSampleRate,cos,sin)
-import T (T,writeAudio,allocateAudioFloat,assign)
+import T (T,writeAudio,allocateAudioFloat,allocateAudioFloats,allocateAudioInt,assignAudioInt,assign,assignAudio)
 
 {-
 import Prelude (Unit, bind, discard, map, negate, otherwise, pure, show, ($), (*), (+), (-), (/), (<), (<$>), (<<<), (<=), (<>), (==), (>>=))
@@ -100,25 +101,25 @@ bpf f0 q i = do
   let a2 = toSample 1.0 - alpha
   biquad b0 b1 b2 a0 a1 a2 i
 
-
--- CONTINUE HERE
-delay :: Number -> Sample -> Sample -> W Sample
+delay :: Number -> Sample -> Sample -> T Sample
 delay maxT t x = do
-  let maxSamples = round $ maxT * 48000.0 -- TODO remove PLACEHOLDER (hard-coded sample rate at "initialization" time)
-  bufferStart <- allocateFloats maxSamples
+  let maxSamples = Number.round $ maxT * 96000.0 -- TODO? using 96k here as a theoretical max sample-rate; is it possible for this to be based on variable? (I think no, because that would require reading from the JS worklet context here)
+  bufferStart <- allocateAudioFloats maxSamples
   -- write input into buffer
-  inputPointer <- allocateInt
-  write $ "f[" <> show bufferStart <> "+" <> inputPointer <> "]=" <> x <> ";\n"
+  inputPointer <- allocateAudioInt
+  writeAudio $ "f[" <> show bufferStart <> "+" <> inputPointer <> "]=" <> showSafeAudio x <> ";\n"
   -- read output from buffer
-  currentSamplesF <- product t sampleRate
-  currentSamples <- assignInt $ "Math.round(" <> currentSamplesF <> ")"
-  outputPointer <- assignInt $ inputPointer <> "-" <> currentSamples
-  write $ outputPointer <> "=" <> outputPointer <> ">=0?(" <> show bufferStart <> "+" <> outputPointer <> "):(" <> show bufferStart <> "+" <> show maxSamples <> "+" <> outputPointer <> ");\n"
-  y <- assign $ "f[" <> outputPointer <> "]"
+  let currentSamplesF = t * audioSampleRate
+  currentSamples <- assignAudioInt $ "Math.round(" <> showSafeAudio currentSamplesF <> ")"
+  outputPointer <- assignAudioInt $ inputPointer <> "-" <> currentSamples
+  writeAudio $ outputPointer <> "=" <> outputPointer <> ">=0?(" <> show bufferStart <> "+" <> outputPointer <> "):(" <> show bufferStart <> "+" <> show maxSamples <> "+" <> outputPointer <> ");\n"
+  y <- assignAudio $ "f[" <> outputPointer <> "]"
   -- advance input pointer
-  write $ inputPointer <> "=(" <> inputPointer <> "+1)%" <> show maxSamples <> ";\n"
+  writeAudio $ inputPointer <> "=(" <> inputPointer <> "+1)%" <> show maxSamples <> ";\n"
   pure y
 
+
+-- CONTINUE HERE
 phasor :: Sample -> W Sample
 phasor f = do
   inc <- divisionUnsafe f sampleRate
